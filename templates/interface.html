@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <style>
+        body {
+            background-color: #000510;
+            background-image: linear-gradient(rgba(0, 212, 255, 0.03) 1px, transparent 1px);
+            background-size: 40px 40px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+            overflow: hidden;
+            font-family: 'Courier New', Courier, monospace;
+            color: #00d4ff;
+        }
+
+        body::before {
+            content: "";
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background-image: linear-gradient(90deg, rgba(0, 212, 255, 0.03) 1px, transparent 1px);
+            background-size: 40px 40px;
+            pointer-events: none;
+            z-index: -1;
+        }
+
+        /* --- CONTENITORE CENTRALE (REATTORE) --- */
+        .reactor-container {
+            position: relative;
+            width: 550px; height: 550px;
+            display: flex;
+            justify-content: center; align-items: center;
+        }
+
+        .reactor-glow {
+            position: absolute; width: 100%; height: 100%;
+            background: radial-gradient(circle, rgba(0, 212, 255, 0.15) 0%, rgba(0, 5, 16, 0) 60%);
+            z-index: 0; opacity: 0.2; transition: opacity 1s ease;
+        }
+
+        .ring { position: absolute; border-radius: 50%; pointer-events: none; z-index: 2; }
+        .ring-outer { width: 95%; height: 95%; border: 1px solid rgba(0, 212, 255, 0.3); animation: rotateCW 40s linear infinite; }
+
+        .ring-ticks {
+            width: 88%; height: 88%; border-radius: 50%;
+            background: repeating-conic-gradient(rgba(0, 212, 255, 0.8) 0deg, rgba(0, 212, 255, 0.8) 1deg, transparent 1deg, transparent 6deg);
+            /* noinspection CssInvalidPropertyValue */
+            -webkit-mask-image: radial-gradient(transparent 68%, black 69%);
+            /* noinspection CssInvalidPropertyValue */
+            mask-image: radial-gradient(transparent 68%, black 69%);
+            animation: rotateCCW 60s linear infinite; opacity: 0.6;
+        }
+
+        .ring-main {
+            width: 78%; height: 78%;
+            border-top: 3px solid #00d4ff; border-bottom: 3px solid #00d4ff;
+            border-left: 1px solid transparent; border-right: 1px solid transparent;
+            box-shadow: 0 0 20px rgba(0, 212, 255, 0.5), inset 0 0 15px rgba(0, 212, 255, 0.3);
+            animation: rotateCW 12s linear infinite;
+        }
+
+        .ring-dashed { width: 68%; height: 68%; border: 2px dashed rgba(0, 212, 255, 0.8); animation: rotateCCW 20s linear infinite; }
+        .ring-segments {
+            width: 60%; height: 60%; border: 4px solid transparent;
+            border-left: 4px solid rgba(0, 212, 255, 0.5); border-right: 4px solid rgba(0, 212, 255, 0.5);
+            animation: rotateCW 8s cubic-bezier(0.68, -0.55, 0.265, 1.55) infinite;
+        }
+
+        /* --- HUD TEXT DECORATIONS --- */
+        .hud-element { position: absolute; font-size: 10px; letter-spacing: 2px; opacity: 0.6; z-index: 5; text-transform: uppercase; }
+        .hud-top { top: -20px; text-align: center; width: 100%; font-weight: bold; }
+        .hud-bottom { bottom: -20px; text-align: center; width: 100%; }
+        .hud-left { left: -60px; top: 50%; transform: translateY(-50%); text-align: right; line-height: 1.8; }
+        .hud-right { right: -60px; top: 50%; transform: translateY(-50%); text-align: left; line-height: 1.8; }
+
+        .crosshair { position: absolute; width: 10px; height: 10px; border: 1px solid #00d4ff; z-index: 5; }
+        .ch-tl { top: 10%; left: 10%; border-right: none; border-bottom: none; }
+        .ch-tr { top: 10%; right: 10%; border-left: none; border-bottom: none; }
+        .ch-bl { bottom: 10%; left: 10%; border-right: none; border-top: none; }
+        .ch-br { bottom: 10%; right: 10%; border-left: none; border-top: none; }
+
+        canvas { position: absolute; z-index: 10; border-radius: 50%; opacity: 0.1; transition: opacity 1.5s ease; box-shadow: inset 0 0 50px rgba(0, 212, 255, 0.1); }
+
+        /* --- TASK WIDGET --- */
+        .task-widget {
+            position: absolute;
+            right: 40px;
+            top: 50%;
+            transform: translateY(-50%) translateX(30px);
+            width: 280px;
+            padding: 15px;
+            background: rgba(0, 212, 255, 0.05);
+            border-left: 3px solid #00d4ff;
+            border-radius: 0 4px 4px 0;
+            opacity: 0; /* Invisibile all'inizio */
+            transition: all 1s cubic-bezier(0.19, 1, 0.22, 1);
+            z-index: 100;
+        }
+
+        .task-widget.visible { opacity: 1; transform: translateY(-50%) translateX(0); }
+        .task-widget h3 { margin: 0 0 10px 0; font-size: 12px; letter-spacing: 2px; text-transform: uppercase; color: rgba(0, 212, 255, 0.7); border-bottom: 1px solid rgba(0, 212, 255, 0.2); padding-bottom: 5px; }
+
+        .task-item {
+            font-size: 11px; margin-bottom: 8px; display: flex; align-items: flex-start; gap: 10px;
+            animation: slideIn 0.5s ease forwards; opacity: 0;
+        }
+
+        /* ANIMAZIONI */
+        body.ascolto canvas { opacity: 1; }
+        body.ascolto .reactor-glow { opacity: 1; animation: pulseGlow 3s infinite alternate; }
+
+        @keyframes rotateCW { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+        @keyframes rotateCCW { from { transform: rotate(360deg); } to { transform: rotate(0deg); } }
+        @keyframes pulseGlow { 0% { transform: scale(0.9); opacity: 0.5; } 100% { transform: scale(1.1); opacity: 1; } }
+        @keyframes slideIn { from { opacity: 0; transform: translateX(10px); } to { opacity: 1; transform: translateX(0); } }
+
+    </style>
+</head>
+<body id="jarvis-ui">
+
+    <div class="reactor-container">
+        <div class="crosshair ch-tl"></div><div class="crosshair ch-tr"></div>
+        <div class="crosshair ch-bl"></div><div class="crosshair ch-br"></div>
+        <div class="hud-element hud-top">J.A.R.V.I.S. Core Matrix</div>
+        <div class="hud-element hud-bottom" id="live-hash">SYS.HASH: 0x0000</div>
+        <div class="hud-element hud-left">SYS.OP<br>NET.OK<br>SEC.ON</div>
+        <div class="hud-element hud-right">LAT: 15ms<br>MEM: 72%<br>PWR: MAX</div>
+
+        <div class="reactor-glow"></div>
+        <div class="ring ring-outer"></div><div class="ring ring-ticks"></div>
+        <div class="ring ring-main"></div><div class="ring ring-dashed"></div><div class="ring ring-segments"></div>
+
+        <canvas id="neural-core" width="300" height="300"></canvas>
+    </div>
+
+    <div id="task-container" class="task-widget">
+        <h3>> Operazioni in Coda</h3>
+        <div id="task-list-content"></div>
+    </div>
+
+    <script>
+        // --- LOGICA DELLA RETE NEURALE ---
+        const canvas = document.getElementById('neural-core');
+        const ctx = canvas.getContext('2d');
+        const width = canvas.width, height = canvas.height;
+        const centerX = width / 2, centerY = height / 2;
+        const maxRadius = (width / 2) - 5;
+        const numNodes = 120, connectDistance = 65, maxSpeed = 0.15;
+        let nodes = [];
+
+        for (let i = 0; i < numNodes; i++) {
+            const r = Math.random() * maxRadius, theta = Math.random() * 2 * Math.PI;
+            nodes.push({
+                x: centerX + r * Math.cos(theta), y: centerY + r * Math.sin(theta),
+                vx: (Math.random() - 0.5) * maxSpeed, vy: (Math.random() - 0.5) * maxSpeed,
+                radius: Math.random() * 1.5 + 0.5
+            });
+        }
+
+        function animate() {
+            ctx.clearRect(0, 0, width, height);
+            ctx.beginPath(); ctx.arc(centerX, centerY, 6, 0, Math.PI * 2);
+            ctx.fillStyle = '#ffffff'; ctx.shadowBlur = 30; ctx.shadowColor = '#00ffff';
+            ctx.fill(); ctx.shadowBlur = 0;
+
+            ctx.fillStyle = 'rgba(0, 212, 255, 0.9)';
+            nodes.forEach(node => {
+                node.x += node.vx; node.y += node.vy;
+                if (Math.hypot(node.x - centerX, node.y - centerY) > maxRadius) {
+                    const angle = Math.atan2(centerY - node.y, centerX - node.x);
+                    node.vx += Math.cos(angle) * 0.01; node.vy += Math.sin(angle) * 0.01;
+                }
+                const speed = Math.hypot(node.vx, node.vy);
+                if (speed > maxSpeed) { node.vx = (node.vx / speed) * maxSpeed; node.vy = (node.vy / speed) * maxSpeed; }
+                ctx.beginPath(); ctx.arc(node.x, node.y, node.radius, 0, Math.PI * 2); ctx.fill();
+            });
+
+            ctx.lineWidth = 0.5;
+            for (let i = 0; i < nodes.length; i++) {
+                for (let j = i + 1; j < nodes.length; j++) {
+                    const dist = Math.hypot(nodes[i].x - nodes[j].x, nodes[i].y - nodes[j].y);
+                    if (dist < connectDistance) {
+                        ctx.beginPath(); ctx.strokeStyle = `rgba(0, 212, 255, ${1 - dist / connectDistance})`;
+                        ctx.moveTo(nodes[i].x, nodes[i].y); ctx.lineTo(nodes[j].x, nodes[j].y); ctx.stroke();
+                    }
+                }
+                const distCenter = Math.hypot(nodes[i].x - centerX, nodes[i].y - centerY);
+                if (distCenter < connectDistance * 1.8) {
+                    ctx.beginPath(); ctx.strokeStyle = `rgba(0, 255, 255, ${0.8 - distCenter / (connectDistance * 1.8)})`;
+                    ctx.moveTo(nodes[i].x, nodes[i].y); ctx.lineTo(centerX, centerY); ctx.stroke();
+                }
+            }
+            requestAnimationFrame(animate);
+        }
+        animate();
+
+        setInterval(() => {
+            const hash = Math.random().toString(16).substr(2, 8).toUpperCase();
+            document.getElementById('live-hash').innerText = `SYS.HASH: 0x${hash}`;
+        }, 500);
+
+        // --- GESTIONE STATO, UI E FADE-IN TASKLIST ---
+        const ui = document.getElementById('jarvis-ui');
+        let isInitialGreeting = true;
+        let tasksShown = false;
+
+        async function updateUI() {
+            try {
+                const response = await fetch('/status');
+                const state = await response.text();
+
+                ui.classList.remove('ascolto', 'parlo');
+                if (state === 'ascolto') ui.classList.add('ascolto');
+                if (state === 'parlo') ui.classList.add('ascolto', 'parlo');
+
+                // Logica Fade-in: Jarvis ha finito di parlare il saluto iniziale e ora è in ascolto
+                if (state === 'ascolto' && !isInitialGreeting && !tasksShown) {
+                    fetchTasks();
+                    document.getElementById('task-container').classList.add('visible');
+                    tasksShown = true;
+                }
+
+                // Se Jarvis inizia a parlare, capiamo che il boot/saluto è in corso
+                if (state === 'parlo') isInitialGreeting = false;
+
+                // Reset globale se il sistema si spegne (torna a dormire)
+                if (state === 'spento') {
+                    isInitialGreeting = true;
+                    tasksShown = false;
+                    document.getElementById('task-container').classList.remove('visible');
+                }
+            } catch (err) {}
+        }
+
+        async function fetchTasks() {
+            try {
+                const response = await fetch('/get_tasks_json');
+                const tasks = await response.json();
+                const listContent = document.getElementById('task-list-content');
+                listContent.innerHTML = ''; // Svuota la lista vecchia
+
+                if(tasks.length === 0) {
+                    listContent.innerHTML = '<div class="task-item" style="color: rgba(0, 212, 255, 0.5);">Nessuna operazione pendente.</div>';
+                    return;
+                }
+
+                tasks.forEach((task, index) => {
+                    const item = document.createElement('div');
+                    item.className = 'task-item';
+                    // Effetto cascata: ogni task appare con un leggero ritardo rispetto al precedente
+                    item.style.animationDelay = (index * 0.15) + 's';
+                    item.innerHTML = `<span style="color:#00d4ff; font-weight: bold;">[0${index+1}]</span> <span>${task}</span>`;
+                    listContent.appendChild(item);
+                });
+            } catch (err) {
+                console.error("Errore recupero tasks:", err);
+            }
+        }
+
+        setInterval(updateUI, 200);
+    </script>
+</body>
+</html>
