@@ -13,7 +13,7 @@ class JarvisOrchestrator:
                  registratore: IAudioRecorder,
                  stt: ISpeechToText,
                  tts: ITextToSpeech,
-                 cervello: MotoreOllama,
+                 cervello: MotoreOllama(modello="qwen2.5"),
                  ui_controller: JarvisWebController):
 
         self.vault = vault
@@ -30,7 +30,8 @@ class JarvisOrchestrator:
             return config.get("saluto_mattina", "Buongiorno.")
         elif 12 <= ora < 18:
             return config.get("saluto_pomeriggio", "Buon pomeriggio.")
-        return config.get("saluto_sera", "Buonasera.")
+        elif 18 <= ora < 5:
+            return config.get("saluto_sera", "Buonasera.")
 
     def avvia(self):
         # 1. Avvia il server UI in un thread separato
